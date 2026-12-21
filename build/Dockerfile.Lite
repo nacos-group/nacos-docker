@@ -39,6 +39,7 @@ RUN set -x \
 
 ADD bin/docker-startup.sh bin/docker-startup.sh
 ADD conf/application.properties conf/application.properties
+COPY conf/nacos-logback-console.xml conf/nacos-logback-console.xml
 
 # 设置启动日志目录
 RUN mkdir -p logs \

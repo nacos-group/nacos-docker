@@ -256,6 +256,24 @@ NACOS_VERSION=v3.3.1-slim
 | NACOS_NAMING_DNS_ENABLED | nacos.naming.dns.enabled | false |
 | NACOS_NAMING_DNS_PORT | nacos.naming.dns.port | 5353 (TCP + UDP) |
 | NACOS_NAMING_DNS_BIND_ADDRESS | nacos.naming.dns.bind-address | 127.0.0.1 |
+| NACOS_LOG_CONSOLE_ENABLED | 将 Nacos 应用日志输出到 stdout 和 stderr（JVM 镜像） | false |
+
+## 容器日志
+
+使用 Docker、Kubernetes 或 ECS 采集 Nacos 日志时，可在快速开始的 `docker run` 命令中添加
+`-e NACOS_LOG_CONSOLE_ENABLED=true`，也可以在现有 Compose 服务中设置该变量并重建容器。
+
+```yaml
+environment:
+  NACOS_LOG_CONSOLE_ENABLED: "true"
+```
+
+开启后，Standard、Slim 和 Lite 镜像使用 `conf/nacos-logback-console.xml`。Logback 将 ERROR 日志输出到
+stderr，其余已启用级别的日志输出到 stdout。通过 `docker logs <容器名>` 查看日志时，可根据 logger 名称区分模块。
+此模式下服务端的 Logback 不再写滚动文件，模块跟踪日志也会输出到容器日志。JVM GC 日志和 Tomcat 访问日志仍使用各自的配置。
+
+删除该变量或将其设为 `false`，下次启动时即恢复原有的 `conf/nacos-logback.xml`。
+如果挂载整个 `/home/nacos/conf` 目录，请确保挂载目录中包含所选的 XML 文件。
 
 ## 高级配置
 

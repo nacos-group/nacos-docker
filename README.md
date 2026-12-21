@@ -277,6 +277,25 @@ Run the following command：
 | NACOS_NAMING_DNS_ENABLED | nacos.naming.dns.enabled | false |
 | NACOS_NAMING_DNS_PORT | nacos.naming.dns.port | 5353 (TCP + UDP) |
 | NACOS_NAMING_DNS_BIND_ADDRESS | nacos.naming.dns.bind-address | 127.0.0.1 |
+| NACOS_LOG_CONSOLE_ENABLED | Send Nacos application logs to stdout and stderr (JVM images) | false |
+
+## Container logs
+
+To collect Nacos logs with Docker, Kubernetes or ECS, add `-e NACOS_LOG_CONSOLE_ENABLED=true` to the
+`docker run` command in Quick Start, or set the variable in your existing Compose service and recreate the container.
+
+```yaml
+environment:
+  NACOS_LOG_CONSOLE_ENABLED: "true"
+```
+
+Standard, Slim and Lite use `conf/nacos-logback-console.xml` when enabled. Logback sends ERROR events to
+stderr and other enabled levels to stdout. Each event includes the logger name so you can identify the module
+in `docker logs <container>`. This replaces the server's rolling Logback files, including module trace logs.
+JVM GC logs and Tomcat access logs keep their own settings.
+
+Unset the variable or set it to `false` to use the original `conf/nacos-logback.xml` again on startup.
+If you mount the entire `/home/nacos/conf` directory, include the selected XML file in the mount.
 
 ## Advanced configuration
 

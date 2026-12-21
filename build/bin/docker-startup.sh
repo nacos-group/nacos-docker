@@ -161,7 +161,11 @@ JAVA_OPT="${JAVA_OPT} -jar ${BASE_DIR}/target/nacos-server.jar"
 JAVA_OPT="${JAVA_OPT} ${JAVA_OPT_EXT}"
 JAVA_OPT="${JAVA_OPT} --spring.config.additional-location=${CUSTOM_SEARCH_LOCATIONS}"
 JAVA_OPT="${JAVA_OPT} --spring.config.name=${CUSTOM_SEARCH_NAMES}"
-JAVA_OPT="${JAVA_OPT} --logging.config=${BASE_DIR}/conf/nacos-logback.xml"
+LOGGING_CONFIG_FILE="${BASE_DIR}/conf/nacos-logback.xml"
+if [[ "${NACOS_LOG_CONSOLE_ENABLED}" == "true" ]]; then
+  LOGGING_CONFIG_FILE="${BASE_DIR}/conf/nacos-logback-console.xml"
+fi
+JAVA_OPT="${JAVA_OPT} --logging.config=${LOGGING_CONFIG_FILE}"
 JAVA_OPT="${JAVA_OPT} --server.max-http-request-header-size=524288"
 
 echo "Nacos is starting, you can docker logs your container"
