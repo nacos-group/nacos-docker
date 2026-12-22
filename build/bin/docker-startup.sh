@@ -46,6 +46,37 @@ function join_if_exist() {
     fi
 }
 
+# Logback can fall back to DEBUG for a misspelled level. Check only console settings, before starting Java.
+function validate_console_levels() {
+  local key level
+  for key in "${!NACOS_LOG_CONSOLE_@}"; do
+    case "${key#NACOS_LOG_CONSOLE_}" in
+      LEVEL|ADDRESS_LEVEL|AI_LEVEL|AUTH_LEVEL|CMDB_LEVEL|CONFIG_LEVEL|CONFIG_TRACE_LEVEL|CORE_LEVEL|\
+      ISTIO_LEVEL|JRAFT_LEVEL|K8S_LEVEL|NAMING_LEVEL|PERSISTENCE_LEVEL|PLUGIN_LEVEL) ;;
+      *_LEVEL)
+        echo "Unsupported console log setting: ${key}" >&2
+        exit 1
+        ;;
+      *) continue ;;
+    esac
+    level=${!key}
+    case "${level^^}" in
+      "") unset "${key}" ;;
+      TRACE|DEBUG|INFO|WARN|ERROR|OFF) export "${key}=${level^^}" ;;
+      *)
+        echo "${key} must be TRACE, DEBUG, INFO, WARN, ERROR or OFF." >&2
+        exit 1
+        ;;
+    esac
+  done
+}
+
+LOGGING_CONFIG_FILE="${BASE_DIR}/conf/nacos-logback.xml"
+if [[ "${NACOS_LOG_CONSOLE_ENABLED}" == "true" ]]; then
+  validate_console_levels
+  LOGGING_CONFIG_FILE="${BASE_DIR}/conf/nacos-logback-console.xml"
+fi
+
 #===========================================================================================
 # JVM Configuration
 #===========================================================================================
@@ -161,7 +192,7 @@ JAVA_OPT="${JAVA_OPT} -jar ${BASE_DIR}/target/nacos-server.jar"
 JAVA_OPT="${JAVA_OPT} ${JAVA_OPT_EXT}"
 JAVA_OPT="${JAVA_OPT} --spring.config.additional-location=${CUSTOM_SEARCH_LOCATIONS}"
 JAVA_OPT="${JAVA_OPT} --spring.config.name=${CUSTOM_SEARCH_NAMES}"
-JAVA_OPT="${JAVA_OPT} --logging.config=${BASE_DIR}/conf/nacos-logback.xml"
+JAVA_OPT="${JAVA_OPT} --logging.config=${LOGGING_CONFIG_FILE}"
 JAVA_OPT="${JAVA_OPT} --server.max-http-request-header-size=524288"
 
 echo "Nacos is starting, you can docker logs your container"

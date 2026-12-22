@@ -256,6 +256,43 @@ NACOS_VERSION=v3.3.1-slim
 | NACOS_NAMING_DNS_ENABLED | nacos.naming.dns.enabled | false |
 | NACOS_NAMING_DNS_PORT | nacos.naming.dns.port | 5353 (TCP + UDP) |
 | NACOS_NAMING_DNS_BIND_ADDRESS | nacos.naming.dns.bind-address | 127.0.0.1 |
+| NACOS_LOG_CONSOLE_ENABLED | JVM 镜像是否使用控制台日志 | false |
+| NACOS_LOG_CONSOLE_LEVEL | 控制台模式的根日志级别 | WARN |
+| NACOS_LOG_CONSOLE_\<MODULE\>_LEVEL | 指定模块的控制台日志级别 | 继承上级 |
+
+## 容器日志
+
+Standard、Slim 和 Lite 默认使用 `conf/nacos-logback.xml`。在 Docker、Kubernetes 或 ECS 中需要采集应用日志时，
+在快速开始的启动命令中添加 `-e NACOS_LOG_CONSOLE_ENABLED=true`。容器启动时会加载 `conf/nacos-logback-console.xml`。
+默认仅将 WARN 输出到 stdout、ERROR 输出到 stderr。服务端 Logback 不再写滚动文件，包括模块跟踪日志文件。
+JVM GC 日志和 Tomcat 访问日志仍使用各自的配置。
+
+例如，排查配置中心问题时，可以把下面的设置加到现有 Compose 服务并重建容器。通过 `docker logs <容器名>`
+查看日志，按 logger 名称区分模块。
+
+```yaml
+environment:
+  NACOS_LOG_CONSOLE_ENABLED: "true"
+  NACOS_LOG_CONSOLE_LEVEL: "WARN"
+  NACOS_LOG_CONSOLE_CONFIG_LEVEL: "INFO"
+  NACOS_LOG_CONSOLE_CONFIG_TRACE_LEVEL: "ERROR"
+```
+
+这组配置让 Config 输出 INFO 及以上日志，其中 `config.traceLog` 只输出 ERROR，其他模块继续使用 WARN。
+如果 AI 告警量大，可设置 `NACOS_LOG_CONSOLE_AI_LEVEL=ERROR` 保留错误。单独调试 Naming 可设置
+`NACOS_LOG_CONSOLE_NAMING_LEVEL=DEBUG`。
+
+- 支持 `TRACE`、`DEBUG`、`INFO`、`WARN`、`ERROR` 和 `OFF`，级别值不区分大小写。`OFF` 会连错误一起关闭。
+  已启用的 ERROR 仅写入 stderr，其他已启用级别写入 stdout。
+- 模块变量格式为 `NACOS_LOG_CONSOLE_<MODULE>_LEVEL`。`ADDRESS`、`AI`、`CMDB`、`CONFIG`、`CORE`、`ISTIO`、`K8S`、
+  `NAMING`、`PERSISTENCE` 和 `PLUGIN` 对应 `com.alibaba.nacos` 下的同名小写 logger 前缀。
+  `JRAFT` 对应 `com.alipay.sofa.jraft`，`CONFIG_TRACE` 对应 `com.alibaba.nacos.config.traceLog`，
+  `AUTH` 覆盖 `com.alibaba.nacos` 下的 `auth`、`core.auth` 和 `plugin.auth`。
+- 级别留空或未设置时继承最近的上级。控制台模式下，如果级别无效或模块变量名不受支持，启动脚本会在 stderr
+  提示变量名并停止启动。
+
+移除开关或设为 `false` 后重建容器，即可恢复文件日志。文件模式会忽略控制台级别设置。
+如果挂载整个 `/home/nacos/conf` 目录，请包含所选 XML 文件。容器删除后仍需查询日志时，请配置日志驱动或外部采集器持久化保存。
 
 ## 高级配置
 
