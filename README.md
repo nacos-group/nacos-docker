@@ -277,25 +277,45 @@ Run the following command：
 | NACOS_NAMING_DNS_ENABLED | nacos.naming.dns.enabled | false |
 | NACOS_NAMING_DNS_PORT | nacos.naming.dns.port | 5353 (TCP + UDP) |
 | NACOS_NAMING_DNS_BIND_ADDRESS | nacos.naming.dns.bind-address | 127.0.0.1 |
-| NACOS_LOG_CONSOLE_ENABLED | Send Nacos application logs to stdout and stderr (JVM images) | false |
+| NACOS_LOG_CONSOLE_ENABLED | Use console logging in JVM images | false |
+| NACOS_LOG_CONSOLE_LEVEL | Root level in console mode | WARN |
+| NACOS_LOG_CONSOLE_\<MODULE\>_LEVEL | Override a module's console level | Inherit from parent |
 
 ## Container logs
 
-To collect Nacos logs with Docker, Kubernetes or ECS, add `-e NACOS_LOG_CONSOLE_ENABLED=true` to the
-`docker run` command in Quick Start, or set the variable in your existing Compose service and recreate the container.
+Standard, Slim and Lite use `conf/nacos-logback.xml` by default. To collect application logs through
+Docker, Kubernetes or ECS, add `-e NACOS_LOG_CONSOLE_ENABLED=true` to the Quick Start command.
+This selects `conf/nacos-logback-console.xml` at startup. By default WARN goes to stdout and ERROR
+to stderr. Lower levels are suppressed. The console configuration replaces the rolling Logback files,
+including module trace files. JVM GC and Tomcat access logs keep their own settings.
+
+To troubleshoot Config while keeping other modules at WARN, add these settings to your Compose service
+and recreate the container. Use `docker logs <container>` to view events with their logger names.
 
 ```yaml
 environment:
   NACOS_LOG_CONSOLE_ENABLED: "true"
+  NACOS_LOG_CONSOLE_LEVEL: "WARN"
+  NACOS_LOG_CONSOLE_CONFIG_LEVEL: "INFO"
+  NACOS_LOG_CONSOLE_CONFIG_TRACE_LEVEL: "ERROR"
 ```
 
-Standard, Slim and Lite use `conf/nacos-logback-console.xml` when enabled. Logback sends ERROR events to
-stderr and other enabled levels to stdout. Each event includes the logger name so you can identify the module
-in `docker logs <container>`. This replaces the server's rolling Logback files, including module trace logs.
-JVM GC logs and Tomcat access logs keep their own settings.
+Here Config emits INFO and above, except `config.traceLog`, which only emits ERROR. To quiet a noisy
+module without losing its errors, set its level to `ERROR`. For example, use
+`NACOS_LOG_CONSOLE_AI_LEVEL=ERROR` for AI. For targeted debugging, use `NACOS_LOG_CONSOLE_NAMING_LEVEL=DEBUG`.
 
-Unset the variable or set it to `false` to use the original `conf/nacos-logback.xml` again on startup.
-If you mount the entire `/home/nacos/conf` directory, include the selected XML file in the mount.
+- Levels are `TRACE`, `DEBUG`, `INFO`, `WARN`, `ERROR` and `OFF` (case-insensitive). `OFF` also hides errors.
+  All enabled non-error events go to stdout. ERROR events go only to stderr.
+- Module keys use `NACOS_LOG_CONSOLE_<MODULE>_LEVEL`. The names `ADDRESS`, `AI`, `CMDB`, `CONFIG`, `CORE`,
+  `ISTIO`, `K8S`, `NAMING`, `PERSISTENCE` and `PLUGIN` select the matching lowercase logger prefix under
+  `com.alibaba.nacos`. `JRAFT` selects `com.alipay.sofa.jraft`, `CONFIG_TRACE` selects `config.traceLog`,
+  and `AUTH` covers `auth`, `core.auth` and `plugin.auth` under `com.alibaba.nacos`.
+- An empty or unset level inherits the nearest parent level. In console mode, an invalid level or
+  unsupported module key stops startup with the variable name on stderr.
+
+Remove the switch or set it to `false` and recreate the container to restore file logging. Console levels
+are ignored in file mode. If mounting all of `/home/nacos/conf`, include the selected XML file.
+Configure a log driver or external collector for retention after the container is removed.
 
 ## Advanced configuration
 

@@ -40,18 +40,24 @@
         </encoder>
     </appender>
 
-    <!-- Keep the non-INFO levels from the distribution. All modules inherit the root appenders. -->
-    <logger name="com.alibaba.nacos.core.remote" level="DEBUG"/>
-    <logger name="com.alibaba.nacos.core.auth" level="DEBUG"/>
-    <logger name="com.alibaba.nacos.istio.main" level="DEBUG"/>
-    <logger name="com.alibaba.nacos.k8s.sync.main" level="DEBUG"/>
-    <springProfile name="standalone">
-        <logger name="org.apache.catalina.util.LifecycleBase" level="ERROR"/>
-        <logger name="org.apache.coyote.http11.Http11NioProtocol" level="WARN"/>
-        <logger name="org.apache.tomcat.util.net.NioSelectorPool" level="WARN"/>
-    </springProfile>
+    <!-- Unset levels inherit the nearest parent. Only the root owns appenders. -->
+    <logger name="com.alibaba.nacos.address" level="${NACOS_LOG_CONSOLE_ADDRESS_LEVEL:-INHERITED}"/>
+    <logger name="com.alibaba.nacos.ai" level="${NACOS_LOG_CONSOLE_AI_LEVEL:-INHERITED}"/>
+    <logger name="com.alibaba.nacos.cmdb" level="${NACOS_LOG_CONSOLE_CMDB_LEVEL:-INHERITED}"/>
+    <logger name="com.alibaba.nacos.config" level="${NACOS_LOG_CONSOLE_CONFIG_LEVEL:-INHERITED}"/>
+    <logger name="com.alibaba.nacos.config.traceLog" level="${NACOS_LOG_CONSOLE_CONFIG_TRACE_LEVEL:-INHERITED}"/>
+    <logger name="com.alibaba.nacos.core" level="${NACOS_LOG_CONSOLE_CORE_LEVEL:-INHERITED}"/>
+    <logger name="com.alibaba.nacos.istio" level="${NACOS_LOG_CONSOLE_ISTIO_LEVEL:-INHERITED}"/>
+    <logger name="com.alibaba.nacos.k8s" level="${NACOS_LOG_CONSOLE_K8S_LEVEL:-INHERITED}"/>
+    <logger name="com.alibaba.nacos.naming" level="${NACOS_LOG_CONSOLE_NAMING_LEVEL:-INHERITED}"/>
+    <logger name="com.alibaba.nacos.persistence" level="${NACOS_LOG_CONSOLE_PERSISTENCE_LEVEL:-INHERITED}"/>
+    <logger name="com.alibaba.nacos.plugin" level="${NACOS_LOG_CONSOLE_PLUGIN_LEVEL:-INHERITED}"/>
+    <logger name="com.alipay.sofa.jraft" level="${NACOS_LOG_CONSOLE_JRAFT_LEVEL:-INHERITED}"/>
+    <logger name="com.alibaba.nacos.auth" level="${NACOS_LOG_CONSOLE_AUTH_LEVEL:-INHERITED}"/>
+    <logger name="com.alibaba.nacos.core.auth" level="${NACOS_LOG_CONSOLE_AUTH_LEVEL:-INHERITED}"/>
+    <logger name="com.alibaba.nacos.plugin.auth" level="${NACOS_LOG_CONSOLE_AUTH_LEVEL:-INHERITED}"/>
 
-    <root level="INFO">
+    <root level="${NACOS_LOG_CONSOLE_LEVEL:-WARN}">
         <appender-ref ref="STDOUT"/>
         <appender-ref ref="STDERR"/>
     </root>
