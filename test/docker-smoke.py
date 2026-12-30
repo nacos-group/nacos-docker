@@ -208,7 +208,15 @@ class SmokeTest:
             "config": json.dumps({"token.expire.seconds": "2400"}),
         }, token))
         if not lite:
-            docker("exec", name, "skill-scanner", "--help")
+            # 用实际审核参数扫描普通 ES 模块，防止可分析率误报再次阻止发布。
+            docker("exec", "-e", "LITELLM_LOCAL_MODEL_COST_MAP=True", name, "sh", "-ec", r'''
+                skill=$(mktemp -d)
+                trap 'rm -rf "$skill"' EXIT
+                printf '%s\n' '---' 'name: module-example' 'description: Draw a label on a canvas.' \
+                    '---' '# Canvas example' 'Use draw.mjs to draw the label.' > "$skill/SKILL.md"
+                echo 'export function draw(ctx) { ctx.fillText("Hello", 0, 10); }' > "$skill/draw.mjs"
+                skill-scanner scan "$skill" --fail-on-severity high --lenient --format markdown --detailed
+            ''')
             for archive in ("skills-data.zip", "agentspec-data.zip"):
                 docker("exec", name, "test", "-s", "/home/nacos/data/" + archive)
             registry = self.base(name, 19080)

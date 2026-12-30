@@ -27,7 +27,7 @@ ENV PATH="/root/.local/bin:${PATH}"
 RUN uv python install 3.10 \
     && uv venv -p 3.10 /home/nacos/.venv
 
-RUN uv pip install -p /home/nacos/.venv/bin/python cisco-ai-skill-scanner==2.0.4
+RUN uv pip install -p /home/nacos/.venv/bin/python cisco-ai-skill-scanner==2.0.14
 
 ENV PATH="/home/nacos/.venv/bin:${PATH}"
 
