@@ -69,6 +69,7 @@ RUN set -x \
 
 ADD bin/docker-startup.sh bin/docker-startup.sh
 ADD conf/application.properties conf/application.properties
+COPY conf/nacos-logback-console.xml conf/nacos-logback-console.xml
 
 RUN mkdir -p logs \
     && touch logs/start.out \

@@ -199,6 +199,7 @@ class SmokeTest:
         assert status in (401, 403), "Default Client API auth was not enforced"
         token = self.login(base, initialize=True)
         self.client_roundtrip(base, token)
+        docker("exec", name, "test", "-s", "/home/nacos/logs/nacos.log")
         plugin = "/nacos/v3/admin/core/plugin/"
         query = "?pluginType=auth&pluginName=nacos"
         detail = success(request(base, plugin + "detail" + query, token=token))
@@ -233,9 +234,23 @@ class SmokeTest:
         docker("stop", "-t", "15", name)
         docker("rm", name)
         # Recreate the container with the same volume: runtime overrides must survive.
-        name = self.start("recreated", env, volume, ports, dns_ports)
+        console_env = {**env, "NACOS_LOG_CONSOLE_ENABLED": "true", "NACOS_LOG_CONSOLE_LEVEL": "ERROR",
+                       "NACOS_LOG_CONSOLE_CONFIG_LEVEL": "info", "NACOS_LOG_CONSOLE_NAMING_LEVEL": "INFO",
+                       "NACOS_LOG_CONSOLE_CONFIG_TRACE_LEVEL": "OFF"}
+        name = self.start("recreated", console_env, volume, ports, dns_ports)
         base = self.ready(name)
         token = self.login(base)
+        # These module loggers normally have their own non-additive file appenders.
+        logs = subprocess.run(["docker", "logs", name], capture_output=True, text=True, check=True)
+        assert "com.alibaba.nacos.config.startLog - " in logs.stdout
+        assert "com.alibaba.nacos.naming.main - " in logs.stdout
+        assert "com.alibaba.nacos.config.traceLog - " not in logs.stdout
+        assert " ERROR [" not in logs.stdout and " INFO [" not in logs.stderr
+        for line in logs.stdout.splitlines():
+            if " INFO [" in line or " WARN [" in line:
+                assert "] com.alibaba.nacos.config." in line or "] com.alibaba.nacos.naming." in line, line
+        for filename in ("nacos.log", "naming-server.log"):
+            docker("exec", name, "test", "!", "-e", "/home/nacos/logs/" + filename)
         detail = success(request(base, plugin + "detail" + query, token=token))
         assert str(detail["config"]["token.expire.seconds"]) == "2400", detail
         if not lite:
@@ -243,15 +258,36 @@ class SmokeTest:
             assert scanner["enabled"] is False, scanner
         docker("stop", "-t", "15", name)
         # Explicit false changes Client auth only; Admin and Console stay protected.
-        name = self.start("auth-false", {"NACOS_AUTH_ENABLE": "false"})
+        # Console-only settings must have no effect in file mode, even when malformed.
+        name = self.start("auth-false", {"NACOS_AUTH_ENABLE": "false", "NACOS_LOG_CONSOLE_ENABLED": "false",
+                                         "NACOS_LOG_CONSOLE_LEVEL": "invalid"})
         base = self.ready(name)
         self.client_roundtrip(base)
+        docker("exec", name, "test", "-s", "/home/nacos/logs/nacos.log")
         assert request(base, plugin + "list")[0] in (401, 403)
         console = self.ready(name, console=True)
         assert request(console, "/v3/console/plugin/list")[0] in (401, 403)
         docker("stop", "-t", "15", name)
         print("PASS: default auth, explicit false and plugin persistence" +
               ("" if lite else ", Registry port and DNS TCP/UDP"), flush=True)
+
+    def failed_console_start(self, suffix, env):
+        name = self.start(suffix, {"NACOS_LOG_CONSOLE_ENABLED": "true", **env}, ports=())
+        result = subprocess.run(["docker", "wait", name], capture_output=True, text=True, check=True, timeout=180)
+        assert int(result.stdout) != 0, f"Expected startup failure for {suffix}"
+        return subprocess.run(["docker", "logs", name], capture_output=True, text=True, check=True)
+
+    def console_streams(self):
+        # A short signing key triggers an ERROR after Logback initializes at the default WARN level.
+        logs = self.failed_console_start("console-error", {"NACOS_AUTH_TOKEN": "c2hvcnQ="})
+        assert " INFO [" not in logs.stdout and " DEBUG [" not in logs.stdout
+        assert " ERROR [" in logs.stderr and " ERROR [" not in logs.stdout
+        for i, key in enumerate(("NACOS_LOG_CONSOLE_LEVEL", "NACOS_LOG_CONSOLE_CONFIG_LEVEL",
+                                 "NACOS_LOG_CONSOLE_UNKNOWN_LEVEL")):
+            value = "WARN" if "UNKNOWN" in key else "invalid"
+            logs = self.failed_console_start(f"console-invalid-{i}", {key: value})
+            assert key in logs.stderr and "Nacos is starting" not in logs.stdout
+        print("PASS: console levels, module overrides, stream separation and validation", flush=True)
 
     def mysql_console(self, schema):
         assert schema.is_file(), "Run bash example/mysql-init.sh before --mysql"
@@ -314,6 +350,7 @@ if __name__ == "__main__":
     failed = True
     try:
         test.standalone(args.lite)
+        test.console_streams()
         if args.mysql:
             test.mysql_console(Path(__file__).resolve().parents[1] / "example/mysql-init/mysql-schema.sql")
         failed = False
